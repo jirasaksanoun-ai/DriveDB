@@ -1,0 +1,5 @@
+.clasprc.json
+.clasprc*.json
+.clasp.json
+*.auth.json
+node_modules/
