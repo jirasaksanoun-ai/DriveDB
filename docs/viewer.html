@@ -1,0 +1,1710 @@
+<!doctype html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DriveDB Viewer — ดูฐานข้อมูลแบบตาราง</title>
+  <meta name="description" content="เปิดดูไฟล์ฐานข้อมูล DriveDB (Google Drive JSON Shards) แบบตารางสไตล์ Spreadsheet พร้อมค้นหา เรียงลำดับ กรอง และ Export CSV/JSON" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --surface-hover: #eef2ff;
+      --surface-glass: rgba(255, 255, 255, 0.86);
+      --text: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --code-bg: #0b1120;
+      --code-text: #e2e8f0;
+
+      --indigo: #4f46e5;
+      --blue: #2563eb;
+      --cyan: #06b6d4;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --violet: #8b5cf6;
+
+      --grad-brand: linear-gradient(135deg, #4f46e5 0%, #2563eb 45%, #06b6d4 100%);
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 30px rgba(79, 70, 229, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #070b14;
+      --surface: #0f172a;
+      --surface-alt: #1e293b;
+      --surface-hover: #1e293b;
+      --surface-glass: rgba(15, 23, 42, 0.86);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --subtle: #64748b;
+      --border: #1e293b;
+      --border-strong: #334155;
+      --code-bg: #030712;
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button, input, select { font: inherit; color: inherit; }
+
+    /* Navbar */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--text);
+      text-decoration: none !important;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: var(--grad-brand);
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.28);
+    }
+    .brand-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(79, 70, 229, 0.12);
+      color: var(--indigo);
+    }
+    [data-theme="dark"] .brand-badge { color: #a5b4fc; background: rgba(99, 102, 241, 0.2); }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-alt); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--grad-brand);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+    .btn-primary:hover { filter: brightness(1.06); background: var(--grad-brand); border-color: transparent; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 8px; }
+    .btn-danger { color: var(--rose); }
+    .btn-danger:hover { background: rgba(244, 63, 94, 0.08); border-color: rgba(244, 63, 94, 0.35); }
+
+    /* Layout */
+    .app {
+      flex: 1;
+      max-width: 1560px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    /* Source / Welcome Panel */
+    .source-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: var(--shadow-md);
+    }
+    .source-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .source-head h1 {
+      margin: 0 0 4px;
+      font-size: 1.4rem;
+      letter-spacing: -0.02em;
+    }
+    .source-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .tabs {
+      display: inline-flex;
+      background: var(--surface-alt);
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      padding: 7px 14px;
+      border-radius: 9px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+    .source-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .input {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .input:focus {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: 14px;
+      padding: 28px 20px;
+      text-align: center;
+      background: var(--bg);
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--indigo);
+      background: rgba(79, 70, 229, 0.05);
+    }
+    .dropzone-icon {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 10px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: rgba(79, 70, 229, 0.12);
+      color: var(--indigo);
+    }
+    .dropzone h3 { margin: 0 0 4px; font-size: 1rem; }
+    .dropzone p { margin: 0 0 12px; color: var(--muted); font-size: 0.85rem; }
+
+    .hint-box {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 0.82rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      line-height: 1.5;
+    }
+    .hint-box strong { color: var(--text); }
+
+    .status-banner {
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .status-banner.error { background: rgba(244, 63, 94, 0.1); color: #be123c; border: 1px solid rgba(244, 63, 94, 0.25); }
+    [data-theme="dark"] .status-banner.error { color: #fda4af; }
+    .status-banner.info { background: rgba(37, 99, 235, 0.08); color: #1d4ed8; border: 1px solid rgba(37, 99, 235, 0.2); }
+    [data-theme="dark"] .status-banner.info { color: #93c5fd; }
+    .status-banner.success { background: rgba(16, 185, 129, 0.1); color: #047857; border: 1px solid rgba(16, 185, 129, 0.25); }
+    [data-theme="dark"] .status-banner.success { color: #6ee7b7; }
+
+    /* Workspace (Sidebar + Grid) */
+    .workspace {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow-sm);
+      position: sticky;
+      top: 72px;
+    }
+    @media (max-width: 960px) {
+      .sidebar { position: static; }
+    }
+    .db-meta {
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .db-title {
+      font-weight: 700;
+      font-size: 0.98rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .db-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+      word-break: break-all;
+    }
+    .side-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--subtle);
+      margin: 0 0 8px;
+    }
+    .table-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .table-item {
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 10px;
+      padding: 9px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.12s ease;
+    }
+    .table-item:hover { background: var(--surface-alt); }
+    .table-item.active {
+      background: rgba(79, 70, 229, 0.1);
+      border-color: rgba(79, 70, 229, 0.28);
+      color: var(--indigo);
+      font-weight: 600;
+    }
+    [data-theme="dark"] .table-item.active { color: #a5b4fc; background: rgba(99, 102, 241, 0.18); }
+    .table-name {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.88rem;
+    }
+    .pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-family: "JetBrains Mono", monospace;
+    }
+    .table-item.active .pill {
+      background: rgba(79, 70, 229, 0.16);
+      color: var(--indigo);
+    }
+    [data-theme="dark"] .table-item.active .pill { color: #c7d2fe; }
+
+    .schema-box {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .schema-kv {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .schema-kv code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      color: var(--text);
+      background: var(--surface-alt);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    /* Main Table Panel */
+    .table-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .toolbar {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--surface);
+    }
+    .toolbar-left, .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .search-wrap {
+      position: relative;
+      min-width: 220px;
+      flex: 1;
+    }
+    .search-wrap svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--subtle);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      padding: 7px 12px 7px 32px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 0.875rem;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+
+    .stats-strip {
+      padding: 8px 16px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .stats-items {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .stats-items strong { color: var(--text); font-family: "JetBrains Mono", monospace; }
+
+    /* Spreadsheet Table */
+    .table-scroll {
+      overflow: auto;
+      max-height: calc(100vh - 280px);
+      min-height: 240px;
+      background: var(--surface);
+    }
+    table.grid {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.85rem;
+    }
+    table.grid thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--surface-alt);
+      color: var(--text);
+      font-weight: 600;
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-strong);
+      border-right: 1px solid var(--border);
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.12s ease;
+    }
+    table.grid thead th:hover { background: var(--surface-hover); }
+    table.grid thead th.row-num {
+      width: 48px;
+      text-align: center;
+      cursor: default;
+      color: var(--subtle);
+      position: sticky;
+      left: 0;
+      z-index: 6;
+    }
+    table.grid tbody td {
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    table.grid tbody td.row-num {
+      text-align: center;
+      color: var(--subtle);
+      background: var(--surface-alt);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.76rem;
+      position: sticky;
+      left: 0;
+      z-index: 2;
+    }
+    table.grid tbody tr { cursor: pointer; transition: background 0.08s ease; }
+    table.grid tbody tr:hover td { background: var(--surface-hover); }
+    table.grid tbody tr:hover td.row-num { background: var(--surface-hover); color: var(--indigo); }
+    table.grid tbody tr.is-deleted td {
+      opacity: 0.52;
+      text-decoration: line-through;
+      background: rgba(244, 63, 94, 0.04);
+    }
+    .th-inner {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pk-tag {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(245, 158, 11, 0.16);
+      color: #b45309;
+    }
+    [data-theme="dark"] .pk-tag { color: #fcd34d; }
+    .sort-ind { font-size: 0.72rem; color: var(--indigo); }
+    .cell-null { color: var(--subtle); font-style: italic; font-size: 0.8rem; }
+    .cell-bool-true {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.75rem;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(16, 185, 129, 0.14);
+      color: #047857;
+    }
+    [data-theme="dark"] .cell-bool-true { color: #6ee7b7; }
+    .cell-bool-false {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.75rem;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(244, 63, 94, 0.12);
+      color: #be123c;
+    }
+    [data-theme="dark"] .cell-bool-false { color: #fda4af; }
+    .cell-json {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.76rem;
+      color: var(--violet);
+    }
+    .cell-num { font-family: "JetBrains Mono", monospace; }
+
+    /* Pagination */
+    .pager {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .pager-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Dropdown Menu (Columns) */
+    .dropdown { position: relative; }
+    .dropdown-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      z-index: 30;
+      min-width: 210px;
+      max-height: 300px;
+      overflow: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-md);
+      padding: 8px;
+      display: none;
+    }
+    .dropdown-menu.open { display: block; }
+    .col-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .col-check:hover { background: var(--surface-alt); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 680px;
+      max-height: 86vh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .modal-head h3 { margin: 0; font-size: 1rem; }
+    .modal-body {
+      padding: 16px 18px;
+      overflow: auto;
+      font-size: 0.88rem;
+    }
+    .modal-pre {
+      margin: 0;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.82rem;
+      overflow: auto;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .empty-state {
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .hidden { display: none !important; }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .checkbox-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+            <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+            <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"></path>
+          </svg>
+        </span>
+        <span>DriveDB</span>
+        <span class="brand-badge">DB Viewer</span>
+      </a>
+      <div class="nav-actions">
+        <button class="btn btn-sm" id="btnToggleSource" type="button">เปิดฐานข้อมูลอื่น</button>
+        <button class="btn btn-sm" id="btnLoadDemoTop" type="button">โหลด Demo</button>
+        <a class="btn btn-sm" href="index.html">เอกสาร</a>
+        <button class="btn btn-sm" id="themeToggle" type="button" aria-label="Toggle theme">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app">
+    <div id="statusBanner" class="status-banner hidden">
+      <span id="statusText"></span>
+      <button class="btn btn-sm" id="statusClose" type="button">ปิด</button>
+    </div>
+
+    <!-- Source Selector Card -->
+    <section id="sourceCard" class="source-card">
+      <div class="source-head">
+        <div>
+          <h1>DriveDB Table Viewer</h1>
+          <p>เปิดดูไฟล์ฐานข้อมูล DriveDB (<code>manifest.json</code> + <code>shard_*.json</code>) ในรูปแบบตารางสไตล์ Spreadsheet</p>
+        </div>
+        <button class="btn btn-primary" id="btnLoadDemo" type="button">ทดลองด้วยข้อมูลตัวอย่าง (Demo DB)</button>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="drive" type="button">Google Drive URL / ID</button>
+        <button class="tab-btn" data-tab="local" type="button">เลือกโฟลเดอร์ / ไฟล์จากเครื่อง</button>
+      </div>
+
+      <!-- Tab: Google Drive -->
+      <div id="tab-drive">
+        <div class="source-grid">
+          <div class="field" style="grid-column: span 2;">
+            <label for="driveFolderInput">ลิงก์โฟลเดอร์ Google Drive หรือ Folder ID</label>
+            <input class="input mono" id="driveFolderInput" type="text" placeholder="https://drive.google.com/drive/folders/1AbCdEf... หรือ 1AbCdEf..." />
+          </div>
+          <div class="field">
+            <label for="driveApiKeyInput">Google API Key (สำหรับโฟลเดอร์สาธารณะ)</label>
+            <input class="input mono" id="driveApiKeyInput" type="password" placeholder="AIzaSy..." />
+          </div>
+          <div class="field">
+            <label for="driveTokenInput">OAuth Access Token (ตัวเลือก: โฟลเดอร์ส่วนตัว)</label>
+            <input class="input mono" id="driveTokenInput" type="password" placeholder="ya29.a0..." />
+          </div>
+        </div>
+        <div style="margin-top: 12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-primary" id="btnConnectDrive" type="button">เชื่อมต่อและโหลดตาราง</button>
+          <button class="btn" id="btnCopyShareLink" type="button">คัดลอกลิงก์แชร์ Viewer</button>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="rememberKeyChk" checked />
+            จำ API Key ไว้ในเบราว์เซอร์นี้ (localStorage)
+          </label>
+        </div>
+        <div class="hint-box">
+          <span>💡</span>
+          <div>
+            <strong>วิธีแชร์ลิงก์ให้ทีมเปิดดูแบบตาราง:</strong><br/>
+            • <strong>โฟลเดอร์สาธารณะ ("ทุกคนที่มีลิงก์ดูได้"):</strong> วางลิงก์โฟลเดอร์ + ใส่ Google API Key ที่เปิด Drive API แล้วกด <em>คัดลอกลิงก์แชร์ Viewer</em> (ลิงก์จะไม่แนบ API Key)<br/>
+            • <strong>โฟลเดอร์ส่วนตัว (ไม่ต้องใช้ API Key):</strong> ใช้ไฟล์ <code>viewer/DriveDBViewer.gs</code> deploy เป็น GAS Web App ในโปรเจกต์เดียวกับ DB จะเปิดดูได้ทันทีไม่ติด CORS
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Local Folder / Files -->
+      <div id="tab-local" class="hidden">
+        <div class="dropzone" id="dropzone">
+          <div class="dropzone-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <h3>ลากวางโฟลเดอร์ DriveDB หรือไฟล์ JSON ที่นี่</h3>
+          <p>รองรับทั้งโฟลเดอร์ที่มี <code>manifest.json</code> + <code>tables/</code> หรือลากไฟล์ <code>shard_*.json</code> / JSON array ไฟล์เดียวมาดูก็ได้</p>
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <button class="btn btn-primary" id="btnPickFolder" type="button">เลือกโฟลเดอร์ DB</button>
+            <button class="btn" id="btnPickFiles" type="button">เลือกไฟล์ JSON</button>
+          </div>
+          <input id="folderInput" type="file" webkitdirectory directory multiple class="hidden" />
+          <input id="filesInput" type="file" accept=".json,application/json" multiple class="hidden" />
+        </div>
+        <div class="hint-box">
+          <span>🔒</span>
+          <div>
+            ไฟล์ทั้งหมดถูกประมวลผล<strong>ภายในเบราว์เซอร์ของคุณเท่านั้น (100% Offline)</strong> ไม่มีการอัปโหลดข้อมูลออกไปยังเซิร์ฟเวอร์ใดๆ
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Viewer Workspace -->
+    <section id="workspace" class="workspace hidden">
+      <aside class="sidebar">
+        <div class="db-meta">
+          <div class="db-title">
+            <span id="dbNameLabel">DriveDB</span>
+            <span class="pill" id="dbSourceBadge">Demo</span>
+          </div>
+          <div class="db-sub mono" id="dbMetaSub">-</div>
+        </div>
+        <p class="side-label">ตารางทั้งหมด (<span id="tableCountLabel">0</span>)</p>
+        <div class="table-list" id="tableList"></div>
+        <div class="schema-box" id="schemaBox"></div>
+      </aside>
+
+      <div class="table-panel">
+        <div class="toolbar">
+          <div class="toolbar-left" style="flex:1; min-width:260px;">
+            <strong id="activeTableTitle" style="font-size:1rem;">-</strong>
+            <div class="search-wrap">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input class="search-input" id="searchInput" type="search" placeholder="ค้นหาทุกคอลัมน์ในตาราง..." />
+            </div>
+          </div>
+          <div class="toolbar-right">
+            <label class="checkbox-inline" title="แสดงแถวที่ถูก Soft Delete (_d: 1)">
+              <input type="checkbox" id="showDeletedChk" />
+              แสดงแถวที่ลบ (<span id="deletedCountLabel">0</span>)
+            </label>
+            <div class="dropdown">
+              <button class="btn btn-sm" id="btnColumns" type="button">คอลัมน์</button>
+              <div class="dropdown-menu" id="columnsMenu"></div>
+            </div>
+            <button class="btn btn-sm" id="btnExportCsv" type="button">Export CSV</button>
+            <button class="btn btn-sm" id="btnExportJson" type="button">Export JSON</button>
+          </div>
+        </div>
+
+        <div class="stats-strip">
+          <div class="stats-items">
+            <span>แสดง <strong id="shownCountLabel">0</strong> / <strong id="totalCountLabel">0</strong> แถว</span>
+            <span>Shards: <strong id="shardCountLabel">0</strong></span>
+            <span>Columns: <strong id="colCountLabel">0</strong></span>
+          </div>
+          <span id="tableUpdatedLabel">-</span>
+        </div>
+
+        <div class="table-scroll" id="tableScroll">
+          <table class="grid" id="dataTable">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+          <div id="emptyState" class="empty-state hidden">ไม่พบข้อมูลที่ตรงกับเงื่อนไข</div>
+        </div>
+
+        <div class="pager">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span>แถวต่อหน้า</span>
+            <select class="input" id="pageSizeSelect" style="width:auto; padding:4px 8px; font-size:0.82rem;">
+              <option value="25">25</option>
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+              <option value="250">250</option>
+            </select>
+            <span id="pageRangeLabel"></span>
+          </div>
+          <div class="pager-controls">
+            <button class="btn btn-sm" id="btnFirstPage" type="button">«</button>
+            <button class="btn btn-sm" id="btnPrevPage" type="button">‹ ก่อนหน้า</button>
+            <span id="pageInfoLabel" class="mono" style="padding:0 6px;">1 / 1</span>
+            <button class="btn btn-sm" id="btnNextPage" type="button">ถัดไป ›</button>
+            <button class="btn btn-sm" id="btnLastPage" type="button">»</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Row Detail Modal -->
+  <div class="modal-backdrop" id="rowModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rowModalTitle">
+      <div class="modal-head">
+        <h3 id="rowModalTitle">รายละเอียดแถว</h3>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm" id="btnCopyRowJson" type="button">คัดลอก JSON</button>
+          <button class="btn btn-sm" id="btnCloseModal" type="button">ปิด</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <pre class="modal-pre" id="rowModalPre"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+
+      const state = {
+        sourceLabel: '',
+        dbInfo: null,          // { dbId, engineVersion, createdAt, updatedAt, folderId }
+        manifest: null,
+        tables: {},            // name -> { schema, meta, rows, allRows, deletedCount, shardCount }
+        activeTable: null,
+        search: '',
+        showDeleted: false,
+        sortCol: null,
+        sortDir: 'asc',
+        hiddenCols: new Set(),
+        page: 1,
+        pageSize: 50,
+        lastModalRow: null
+      };
+
+      // ---- Theme ----
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('drivedb-theme', theme);
+        $('themeToggle').textContent = theme === 'dark' ? 'Light' : 'Dark';
+      }
+      applyTheme(localStorage.getItem('drivedb-theme') || 'light');
+      $('themeToggle').addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme');
+        applyTheme(cur === 'dark' ? 'light' : 'dark');
+      });
+
+      // ---- Banner ----
+      function showStatus(msg, type = 'info') {
+        const banner = $('statusBanner');
+        banner.className = 'status-banner ' + type;
+        $('statusText').textContent = msg;
+        banner.classList.remove('hidden');
+      }
+      function hideStatus() { $('statusBanner').classList.add('hidden'); }
+      $('statusClose').addEventListener('click', hideStatus);
+
+      // ---- Tabs ----
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const tab = btn.dataset.tab;
+          $('tab-drive').classList.toggle('hidden', tab !== 'drive');
+          $('tab-local').classList.toggle('hidden', tab !== 'local');
+        });
+      });
+
+      $('btnToggleSource').addEventListener('click', () => {
+        $('sourceCard').classList.toggle('hidden');
+      });
+
+      // ---- Helpers ----
+      function extractFolderId(raw) {
+        if (!raw) return '';
+        const s = String(raw).trim();
+        const m1 = s.match(/\/folders\/([a-zA-Z0-9_-]{10,})/);
+        if (m1) return m1[1];
+        const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+        if (m2) return m2[1];
+        return s.replace(/[^a-zA-Z0-9_-]/g, '');
+      }
+
+      function unwrapShard(raw) {
+        if (Array.isArray(raw)) return raw;
+        if (!raw || !Array.isArray(raw.rows)) return [];
+        if (raw._s === 2 && Array.isArray(raw._h)) {
+          const headers = raw._h;
+          const src = raw.rows;
+          const out = new Array(src.length);
+          for (let i = 0; i < src.length; i++) {
+            const tuple = src[i];
+            if (!Array.isArray(tuple)) {
+              out[i] = tuple;
+              continue;
+            }
+            const h = headers[tuple[0]] || [];
+            const obj = {};
+            for (let j = 0; j < h.length; j++) {
+              obj[h[j]] = tuple[j + 1];
+            }
+            out[i] = obj;
+          }
+          return out;
+        }
+        return raw.rows;
+      }
+
+      function collectColumns(rows, schema) {
+        const set = new Set();
+        const pk = (schema && schema.primaryKey) || 'id';
+        const ordered = [];
+        for (const r of rows) {
+          if (!r || typeof r !== 'object') continue;
+          for (const k of Object.keys(r)) {
+            if (k === '_d') continue;
+            if (!set.has(k)) {
+              set.add(k);
+              ordered.push(k);
+            }
+          }
+        }
+        // Place PK first, meta timestamps last
+        ordered.sort((a, b) => {
+          if (a === pk) return -1;
+          if (b === pk) return 1;
+          const aMeta = a.startsWith('_');
+          const bMeta = b.startsWith('_');
+          if (aMeta && !bMeta) return 1;
+          if (!aMeta && bMeta) return -1;
+          return 0;
+        });
+        return ordered;
+      }
+
+      function normalizeTableEntry(name, schema, meta, allRows, shardCount) {
+        const safeRows = (allRows || []).filter((r) => r && typeof r === 'object');
+        const deletedCount = safeRows.filter((r) => r._d).length;
+        return {
+          name,
+          schema: schema || {},
+          meta: meta || {},
+          allRows: safeRows,
+          columns: collectColumns(safeRows, schema),
+          deletedCount,
+          shardCount: shardCount || 0
+        };
+      }
+
+      function loadDatabase(payload) {
+        state.sourceLabel = payload.sourceLabel || 'DB';
+        state.dbInfo = payload.dbInfo || {};
+        state.manifest = payload.manifest || null;
+        state.tables = payload.tables || {};
+        const names = Object.keys(state.tables);
+        if (!names.length) {
+          showStatus('พบฐานข้อมูลแต่ยังไม่มีตารางใดๆ', 'error');
+          return;
+        }
+        state.activeTable = names[0];
+        state.sortCol = null;
+        state.sortDir = 'asc';
+        state.search = '';
+        state.page = 1;
+        state.hiddenCols.clear();
+        $('searchInput').value = '';
+        $('sourceCard').classList.add('hidden');
+        $('workspace').classList.remove('hidden');
+        renderSidebar();
+        renderTable();
+      }
+
+      // ---- Demo DB ----
+      function createDemoDatabase() {
+        const students = [
+          { id: 'ST001', prefix: 'นาย', name: 'ธนากร ใจดี', grade: 'ม.5/1', gpa: 3.84, attendancePct: 98.5, active: true, guardian: { name: 'สมชาย ใจดี', phone: '081-234-5678' }, _createdAt: '2026-12-01T08:30:00Z' },
+          { id: 'ST002', prefix: 'นางสาว', name: 'กัญญาภัทร รักเรียน', grade: 'ม.5/1', gpa: 3.92, attendancePct: 99.0, active: true, guardian: { name: 'สมหญิง รักเรียน', phone: '089-111-2233' }, _createdAt: '2026-12-01T08:31:00Z' },
+          { id: 'ST003', prefix: 'นาย', name: 'ปวีณ์กร พัฒนากุล', grade: 'ม.5/2', gpa: 3.21, attendancePct: 91.2, active: true, guardian: { name: 'วิชัย พัฒนากุล', phone: '086-444-5566' }, _createdAt: '2026-12-01T08:32:00Z' },
+          { id: 'ST004', prefix: 'นางสาว', name: 'ณัฐณิชา แสงทอง', grade: 'ม.6/1', gpa: 3.67, attendancePct: 95.8, active: true, guardian: { name: 'มาลี แสงทอง', phone: '082-777-8899' }, _createdAt: '2026-12-01T08:33:00Z' },
+          { id: 'ST005', prefix: 'นาย', name: 'กิตติศักดิ์ วงศ์สว่าง', grade: 'ม.6/2', gpa: 2.95, attendancePct: 87.4, active: false, guardian: { name: 'ประเสริฐ วงศ์สว่าง', phone: '084-321-6543' }, _createdAt: '2026-12-01T08:34:00Z' },
+          { id: 'ST006', prefix: 'นางสาว', name: 'พิมพ์ชนก สุขสันต์', grade: 'ม.4/1', gpa: 3.78, attendancePct: 97.1, active: true, guardian: { name: 'นงนุช สุขสันต์', phone: '085-987-6543' }, _createdAt: '2026-12-01T08:35:00Z' },
+          { id: 'ST007', prefix: 'นาย', name: 'ภูมิพัฒน์ ชัยชนะ', grade: 'ม.4/2', gpa: 3.45, attendancePct: 93.0, active: true, guardian: { name: 'อภิชาติ ชัยชนะ', phone: '087-222-3344' }, _createdAt: '2026-12-01T08:36:00Z' },
+          { id: 'ST008', prefix: 'นางสาว', name: 'ศิริพร ทองคำ', grade: 'ม.5/1', gpa: 3.55, attendancePct: 96.4, active: true, guardian: { name: 'บุญมี ทองคำ', phone: '083-666-7788' }, _d: 1, _createdAt: '2026-12-01T08:37:00Z' }
+        ];
+        const logs = [
+          { id: 'L-1001', studentId: 'ST001', action: 'CHECK_IN', gate: 'ประตูหน้า', note: 'ตรงเวลา', timestamp: '2026-12-19T07:42:10Z' },
+          { id: 'L-1002', studentId: 'ST002', action: 'CHECK_IN', gate: 'ประตูหน้า', note: 'ตรงเวลา', timestamp: '2026-12-19T07:45:03Z' },
+          { id: 'L-1003', studentId: 'ST003', action: 'CHECK_IN', gate: 'ประตูหลัง', note: 'สาย 12 นาที', timestamp: '2026-12-19T08:12:41Z' },
+          { id: 'L-1004', studentId: 'ST004', action: 'LEAVE', gate: '-', note: 'ลาป่วย (ใบรับรองแพทย์)', timestamp: '2026-12-19T08:20:00Z' },
+          { id: 'L-1005', studentId: 'ST006', action: 'CHECK_IN', gate: 'ประตูหน้า', note: 'ตรงเวลา', timestamp: '2026-12-19T07:50:19Z' }
+        ];
+        loadDatabase({
+          sourceLabel: 'Demo',
+          dbInfo: {
+            dbId: 'demo-school',
+            engineVersion: '1.0.0',
+            updatedAt: '2026-12-19T08:20:00Z'
+          },
+          tables: {
+            students: normalizeTableEntry(
+              'students',
+              { primaryKey: 'id', unique: ['id'], indexes: ['grade', 'active'], rangeIndexes: ['gpa'] },
+              { rowCount: 7, tombstones: 1, updatedAt: '2026-12-19T08:00:00Z' },
+              students,
+              1
+            ),
+            attendance_logs: normalizeTableEntry(
+              'attendance_logs',
+              { primaryKey: 'id', indexes: ['studentId', 'action'] },
+              { rowCount: 5, tombstones: 0, updatedAt: '2026-12-19T08:20:00Z' },
+              logs,
+              1
+            )
+          }
+        });
+        showStatus('โหลดข้อมูลตัวอย่าง (Demo DB) สำเร็จ — ลองค้นหา เรียงลำดับ คลิกดูแถว หรือ Export CSV ได้เลย', 'success');
+      }
+
+      $('btnLoadDemo').addEventListener('click', createDemoDatabase);
+      $('btnLoadDemoTop').addEventListener('click', createDemoDatabase);
+
+      // ---- Local Folder / Files Loader ----
+      async function readLocalFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        const jsonFiles = files.filter((f) => f.name.toLowerCase().endsWith('.json'));
+        if (!jsonFiles.length) {
+          showStatus('ไม่พบไฟล์ .json ในสิ่งที่เลือก', 'error');
+          return;
+        }
+
+        const getRelPath = (f) => (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+        const manifestFile = jsonFiles.find((f) => f.name === 'manifest.json');
+
+        try {
+          if (manifestFile) {
+            const manifest = JSON.parse(await manifestFile.text());
+            const tables = {};
+            const tableNames = Object.keys(manifest.tables || {});
+            for (const name of tableNames) {
+              const metaFile = jsonFiles.find((f) => {
+                const p = getRelPath(f);
+                return p.endsWith('/' + name + '/_meta.json') || p.endsWith('tables/' + name + '/_meta.json');
+              });
+              const shardFiles = jsonFiles
+                .filter((f) => {
+                  const p = getRelPath(f);
+                  return (p.includes('/' + name + '/') || p.includes('tables/' + name + '/')) && /^shard_\d+\.json$/i.test(f.name);
+                })
+                .sort((a, b) => {
+                  const na = parseInt(a.name.match(/\d+/)[0], 10);
+                  const nb = parseInt(b.name.match(/\d+/)[0], 10);
+                  return na - nb;
+                });
+
+              const meta = metaFile ? JSON.parse(await metaFile.text()) : {};
+              let allRows = [];
+              for (const sf of shardFiles) {
+                const raw = JSON.parse(await sf.text());
+                allRows = allRows.concat(unwrapShard(raw));
+              }
+              tables[name] = normalizeTableEntry(
+                name,
+                manifest.tables[name].schema,
+                meta,
+                allRows,
+                shardFiles.length
+              );
+            }
+            loadDatabase({
+              sourceLabel: 'Local Folder',
+              dbInfo: {
+                dbId: manifest.dbId || 'local',
+                engineVersion: manifest.engineVersion || '-',
+                updatedAt: manifest.updatedAt || '-'
+              },
+              manifest,
+              tables
+            });
+            showStatus('โหลดโฟลเดอร์ DriveDB จากเครื่องสำเร็จ (' + tableNames.length + ' ตาราง)', 'success');
+            return;
+          }
+
+          // Fallback: standalone JSON shard/array file(s)
+          const tables = {};
+          for (const f of jsonFiles) {
+            if (f.name === '_meta.json' || f.name.startsWith('_idx')) continue;
+            const raw = JSON.parse(await f.text());
+            const rows = Array.isArray(raw) ? raw : (Array.isArray(raw.rows) ? raw.rows : [raw]);
+            const tName = f.name.replace(/\.json$/i, '');
+            tables[tName] = normalizeTableEntry(tName, {}, { rowCount: rows.length }, rows, 1);
+          }
+          if (!Object.keys(tables).length) {
+            showStatus('ไม่พบตารางที่แสดงผลได้ในไฟล์ที่เลือก', 'error');
+            return;
+          }
+          loadDatabase({
+            sourceLabel: 'Local JSON',
+            dbInfo: { dbId: 'json-files', engineVersion: '-', updatedAt: '-' },
+            tables
+          });
+          showStatus('โหลดไฟล์ JSON สำเร็จ (' + Object.keys(tables).length + ' ไฟล์)', 'success');
+        } catch (err) {
+          showStatus('อ่านไฟล์ JSON ไม่สำเร็จ: ' + (err.message || err), 'error');
+        }
+      }
+
+      $('btnPickFolder').addEventListener('click', () => $('folderInput').click());
+      $('btnPickFiles').addEventListener('click', () => $('filesInput').click());
+      $('folderInput').addEventListener('change', (e) => readLocalFiles(e.target.files));
+      $('filesInput').addEventListener('change', (e) => readLocalFiles(e.target.files));
+
+      const dropzone = $('dropzone');
+      ['dragenter', 'dragover'].forEach((ev) => {
+        dropzone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropzone.classList.add('dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach((ev) => {
+        dropzone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('dragover');
+        });
+      });
+      dropzone.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files) {
+          readLocalFiles(e.dataTransfer.files);
+        }
+      });
+
+      // ---- Google Drive API v3 Loader ----
+      const SAVED_KEY = localStorage.getItem('drivedb-viewer-api-key');
+      if (SAVED_KEY) $('driveApiKeyInput').value = SAVED_KEY;
+
+      async function driveFetchJson(fileId, apiKey, token) {
+        const params = new URLSearchParams({ alt: 'media' });
+        if (apiKey) params.set('key', apiKey);
+        const headers = {};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        const res = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?' + params.toString(), { headers });
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error('HTTP ' + res.status + ' (' + fileId + '): ' + text.slice(0, 180));
+        }
+        return res.json();
+      }
+
+      async function driveFindManifest(folderId, apiKey, token) {
+        const q = `'${folderId}' in parents and name = 'manifest.json' and trashed = false`;
+        const params = new URLSearchParams({ q, fields: 'files(id,name)', pageSize: '5' });
+        if (apiKey) params.set('key', apiKey);
+        const headers = {};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        const res = await fetch('https://www.googleapis.com/drive/v3/files?' + params.toString(), { headers });
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error('ค้นหา manifest.json ไม่สำเร็จ (HTTP ' + res.status + '): ' + text.slice(0, 200));
+        }
+        const data = await res.json();
+        if (!data.files || !data.files.length) {
+          throw new Error('ไม่พบไฟล์ manifest.json ในโฟลเดอร์นี้ กรุณาตรวจสอบว่าใช่โฟลเดอร์ DriveDB และตั้งสิทธิ์แชร์แล้ว');
+        }
+        return data.files[0].id;
+      }
+
+      async function connectDrive() {
+        const folderId = extractFolderId($('driveFolderInput').value);
+        const apiKey = $('driveApiKeyInput').value.trim();
+        const token = $('driveTokenInput').value.trim();
+        if (!folderId) {
+          showStatus('กรุณากรอกลิงก์โฟลเดอร์ Google Drive หรือ Folder ID', 'error');
+          return;
+        }
+        if (!apiKey && !token) {
+          showStatus('กรุณาระบุ Google API Key (สำหรับโฟลเดอร์สาธารณะ) หรือ OAuth Access Token (สำหรับโฟลเดอร์ส่วนตัว)', 'error');
+          return;
+        }
+        if ($('rememberKeyChk').checked && apiKey) {
+          localStorage.setItem('drivedb-viewer-api-key', apiKey);
+        } else {
+          localStorage.removeItem('drivedb-viewer-api-key');
+        }
+
+        const btn = $('btnConnectDrive');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> กำลังโหลด...';
+        showStatus('กำลังเชื่อมต่อ Google Drive API v3...', 'info');
+
+        try {
+          const manifestFileId = await driveFindManifest(folderId, apiKey, token);
+          const manifest = await driveFetchJson(manifestFileId, apiKey, token);
+          const tableNames = Object.keys(manifest.tables || {});
+          const tables = {};
+
+          for (const name of tableNames) {
+            const tInfo = manifest.tables[name];
+            const meta = await driveFetchJson(tInfo.metaFileId, apiKey, token);
+            const shardKeys = Object.keys(meta.shards || {}).sort((a, b) => Number(a) - Number(b));
+            let allRows = [];
+            // Fetch shards in parallel (batches of 5)
+            for (let i = 0; i < shardKeys.length; i += 5) {
+              const batch = shardKeys.slice(i, i + 5);
+              const results = await Promise.all(
+                batch.map((k) => driveFetchJson(meta.shards[k], apiKey, token))
+              );
+              for (const raw of results) {
+                allRows = allRows.concat(unwrapShard(raw));
+              }
+            }
+            tables[name] = normalizeTableEntry(name, tInfo.schema, meta, allRows, shardKeys.length);
+          }
+
+          // Update URL without API key for easy sharing
+          const nextUrl = new URL(window.location.href);
+          nextUrl.searchParams.set('folder', folderId);
+          window.history.replaceState({}, '', nextUrl.toString());
+
+          loadDatabase({
+            sourceLabel: 'Google Drive',
+            dbInfo: {
+              dbId: manifest.dbId || folderId.slice(0, 8),
+              engineVersion: manifest.engineVersion || '-',
+              updatedAt: manifest.updatedAt || '-',
+              folderId
+            },
+            manifest,
+            tables
+          });
+          showStatus('โหลดข้อมูลจาก Google Drive สำเร็จ (' + tableNames.length + ' ตาราง)', 'success');
+        } catch (err) {
+          showStatus('เชื่อมต่อไม่สำเร็จ: ' + (err.message || err), 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'เชื่อมต่อและโหลดตาราง';
+        }
+      }
+
+      $('btnConnectDrive').addEventListener('click', connectDrive);
+
+      $('btnCopyShareLink').addEventListener('click', async () => {
+        const folderId = extractFolderId($('driveFolderInput').value);
+        if (!folderId) {
+          showStatus('กรุณากรอก Folder ID หรือ URL ก่อนคัดลอกลิงก์', 'error');
+          return;
+        }
+        const url = new URL(window.location.href);
+        url.search = '';
+        url.searchParams.set('folder', folderId);
+        try {
+          await navigator.clipboard.writeText(url.toString());
+          showStatus('คัดลอกลิงก์แชร์แล้ว: ' + url.toString(), 'success');
+        } catch {
+          showStatus('ลิงก์แชร์: ' + url.toString(), 'info');
+        }
+      });
+
+      // Prefill ?folder= from URL
+      const urlParams = new URLSearchParams(window.location.search);
+      const paramFolder = urlParams.get('folder') || urlParams.get('folderId');
+      if (paramFolder) {
+        $('driveFolderInput').value = paramFolder;
+        if (SAVED_KEY) {
+          connectDrive();
+        } else {
+          showStatus('พบ Folder ID จากลิงก์แชร์ — กรุณากรอก Google API Key หรือ OAuth Token แล้วกดเชื่อมต่อ', 'info');
+        }
+      }
+
+      // ---- Rendering Sidebar ----
+      function renderSidebar() {
+        $('dbNameLabel').textContent = state.dbInfo.dbId ? 'DB: ' + state.dbInfo.dbId : 'DriveDB';
+        $('dbSourceBadge').textContent = state.sourceLabel;
+        $('dbMetaSub').textContent = state.dbInfo.engineVersion
+          ? 'Engine v' + state.dbInfo.engineVersion + (state.dbInfo.folderId ? ' · ' + state.dbInfo.folderId : '')
+          : '';
+
+        const names = Object.keys(state.tables);
+        $('tableCountLabel').textContent = names.length;
+        const list = $('tableList');
+        list.innerHTML = '';
+        for (const name of names) {
+          const t = state.tables[name];
+          const activeRows = t.allRows.length - t.deletedCount;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'table-item' + (name === state.activeTable ? ' active' : '');
+          btn.innerHTML = `
+            <span class="table-name">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <line x1="3" y1="9" x2="21" y2="9"></line>
+                <line x1="9" y1="9" x2="9" y2="21"></line>
+              </svg>
+              <span>${escapeHtml(name)}</span>
+            </span>
+            <span class="pill">${activeRows}</span>
+          `;
+          btn.addEventListener('click', () => {
+            state.activeTable = name;
+            state.sortCol = null;
+            state.sortDir = 'asc';
+            state.page = 1;
+            state.hiddenCols.clear();
+            renderSidebar();
+            renderTable();
+          });
+          list.appendChild(btn);
+        }
+
+        const t = state.tables[state.activeTable];
+        const s = (t && t.schema) || {};
+        const box = $('schemaBox');
+        const items = [];
+        items.push(`<div class="schema-kv"><span>Primary Key</span><code>${escapeHtml(s.primaryKey || 'id')}</code></div>`);
+        if (s.unique && s.unique.length) items.push(`<div class="schema-kv"><span>Unique</span><code>${escapeHtml(s.unique.join(', '))}</code></div>`);
+        if (s.indexes && s.indexes.length) items.push(`<div class="schema-kv"><span>Indexes</span><code>${escapeHtml(s.indexes.join(', '))}</code></div>`);
+        if (s.rangeIndexes && s.rangeIndexes.length) items.push(`<div class="schema-kv"><span>Range</span><code>${escapeHtml(s.rangeIndexes.join(', '))}</code></div>`);
+        box.innerHTML = items.join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getFilteredRows() {
+        const t = state.tables[state.activeTable];
+        if (!t) return [];
+        const q = state.search.trim().toLowerCase();
+        let rows = t.allRows.filter((r) => (state.showDeleted ? true : !r._d));
+        if (q) {
+          rows = rows.filter((r) => {
+            for (const col of t.columns) {
+              const v = r[col];
+              if (v === undefined || v === null) continue;
+              const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+              if (s.toLowerCase().includes(q)) return true;
+            }
+            return false;
+          });
+        }
+        if (state.sortCol) {
+          const col = state.sortCol;
+          const dir = state.sortDir === 'desc' ? -1 : 1;
+          rows = rows.slice().sort((a, b) => {
+            const va = a[col];
+            const vb = b[col];
+            if (va === vb) return 0;
+            if (va === undefined || va === null) return 1;
+            if (vb === undefined || vb === null) return -1;
+            if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+            return String(va).localeCompare(String(vb), 'th', { numeric: true }) * dir;
+          });
+        }
+        return rows;
+      }
+
+      function formatCell(val) {
+        if (val === undefined || val === null) return '<span class="cell-null">null</span>';
+        if (typeof val === 'boolean') {
+          return val
+            ? '<span class="cell-bool-true">true</span>'
+            : '<span class="cell-bool-false">false</span>';
+        }
+        if (typeof val === 'number') {
+          return `<span class="cell-num">${escapeHtml(val)}</span>`;
+        }
+        if (typeof val === 'object') {
+          const preview = JSON.stringify(val);
+          return `<span class="cell-json" title="${escapeHtml(preview)}">${escapeHtml(preview.length > 64 ? preview.slice(0, 64) + '…' : preview)}</span>`;
+        }
+        const s = String(val);
+        return escapeHtml(s);
+      }
+
+      function renderColumnsMenu(t) {
+        const menu = $('columnsMenu');
+        menu.innerHTML = '';
+        for (const col of t.columns) {
+          const label = document.createElement('label');
+          label.className = 'col-check';
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = !state.hiddenCols.has(col);
+          chk.addEventListener('change', () => {
+            if (chk.checked) state.hiddenCols.delete(col);
+            else state.hiddenCols.add(col);
+            renderTable();
+          });
+          label.appendChild(chk);
+          const span = document.createElement('span');
+          span.textContent = col;
+          label.appendChild(span);
+          menu.appendChild(label);
+        }
+      }
+
+      function renderTable() {
+        const t = state.tables[state.activeTable];
+        if (!t) return;
+        const pk = (t.schema && t.schema.primaryKey) || 'id';
+        const visibleCols = t.columns.filter((c) => !state.hiddenCols.has(c));
+        const filtered = getFilteredRows();
+        const activeBase = state.showDeleted ? t.allRows.length : (t.allRows.length - t.deletedCount);
+
+        $('activeTableTitle').textContent = t.name;
+        $('deletedCountLabel').textContent = t.deletedCount;
+        $('shownCountLabel').textContent = filtered.length;
+        $('totalCountLabel').textContent = activeBase;
+        $('shardCountLabel').textContent = t.shardCount;
+        $('colCountLabel').textContent = visibleCols.length + '/' + t.columns.length;
+        $('tableUpdatedLabel').textContent = t.meta && t.meta.updatedAt ? 'อัปเดต: ' + t.meta.updatedAt : '';
+
+        renderColumnsMenu(t);
+
+        const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+        if (state.page > totalPages) state.page = totalPages;
+        const start = (state.page - 1) * state.pageSize;
+        const pageRows = filtered.slice(start, start + state.pageSize);
+
+        // Header
+        const thead = $('tableHead');
+        thead.innerHTML = '';
+        const trHead = document.createElement('tr');
+        const thNum = document.createElement('th');
+        thNum.className = 'row-num';
+        thNum.textContent = '#';
+        trHead.appendChild(thNum);
+
+        for (const col of visibleCols) {
+          const th = document.createElement('th');
+          const sortInd = state.sortCol === col ? (state.sortDir === 'asc' ? '▲' : '▼') : '';
+          th.innerHTML = `<span class="th-inner"><span>${escapeHtml(col)}</span>${col === pk ? '<span class="pk-tag">PK</span>' : ''}${sortInd ? `<span class="sort-ind">${sortInd}</span>` : ''}</span>`;
+          th.addEventListener('click', () => {
+            if (state.sortCol === col) {
+              if (state.sortDir === 'asc') state.sortDir = 'desc';
+              else { state.sortCol = null; state.sortDir = 'asc'; }
+            } else {
+              state.sortCol = col;
+              state.sortDir = 'asc';
+            }
+            renderTable();
+          });
+          trHead.appendChild(th);
+        }
+        thead.appendChild(trHead);
+
+        // Body
+        const tbody = $('tableBody');
+        tbody.innerHTML = '';
+        if (!pageRows.length) {
+          $('emptyState').classList.remove('hidden');
+        } else {
+          $('emptyState').classList.add('hidden');
+          pageRows.forEach((row, idx) => {
+            const tr = document.createElement('tr');
+            if (row._d) tr.classList.add('is-deleted');
+            const tdNum = document.createElement('td');
+            tdNum.className = 'row-num';
+            tdNum.textContent = start + idx + 1;
+            tr.appendChild(tdNum);
+            for (const col of visibleCols) {
+              const td = document.createElement('td');
+              td.innerHTML = formatCell(row[col]);
+              tr.appendChild(td);
+            }
+            tr.addEventListener('click', () => openRowModal(row, t.name, pk));
+            tbody.appendChild(tr);
+          });
+        }
+
+        // Pager
+        $('pageInfoLabel').textContent = state.page + ' / ' + totalPages;
+        $('pageRangeLabel').textContent = filtered.length
+          ? `(${start + 1}–${Math.min(start + state.pageSize, filtered.length)})`
+          : '';
+        $('btnFirstPage').disabled = state.page <= 1;
+        $('btnPrevPage').disabled = state.page <= 1;
+        $('btnNextPage').disabled = state.page >= totalPages;
+        $('btnLastPage').disabled = state.page >= totalPages;
+      }
+
+      // ---- Controls ----
+      $('searchInput').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        state.page = 1;
+        renderTable();
+      });
+      $('showDeletedChk').addEventListener('change', (e) => {
+        state.showDeleted = e.target.checked;
+        state.page = 1;
+        renderTable();
+      });
+      $('pageSizeSelect').addEventListener('change', (e) => {
+        state.pageSize = parseInt(e.target.value, 10) || 50;
+        state.page = 1;
+        renderTable();
+      });
+      $('btnFirstPage').addEventListener('click', () => { state.page = 1; renderTable(); });
+      $('btnPrevPage').addEventListener('click', () => { if (state.page > 1) { state.page--; renderTable(); } });
+      $('btnNextPage').addEventListener('click', () => { state.page++; renderTable(); });
+      $('btnLastPage').addEventListener('click', () => {
+        const filtered = getFilteredRows();
+        state.page = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+        renderTable();
+      });
+
+      // Columns dropdown
+      $('btnColumns').addEventListener('click', (e) => {
+        e.stopPropagation();
+        $('columnsMenu').classList.toggle('open');
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.dropdown')) $('columnsMenu').classList.remove('open');
+      });
+
+      // ---- Modal ----
+      function openRowModal(row, tableName, pk) {
+        state.lastModalRow = row;
+        const idText = row[pk] !== undefined ? ` · ${pk}: ${row[pk]}` : '';
+        $('rowModalTitle').textContent = `${tableName}${idText}`;
+        $('rowModalPre').textContent = JSON.stringify(row, null, 2);
+        $('rowModal').classList.add('open');
+      }
+      function closeRowModal() { $('rowModal').classList.remove('open'); }
+      $('btnCloseModal').addEventListener('click', closeRowModal);
+      $('rowModal').addEventListener('click', (e) => {
+        if (e.target === $('rowModal')) closeRowModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeRowModal();
+      });
+      $('btnCopyRowJson').addEventListener('click', async () => {
+        if (!state.lastModalRow) return;
+        await navigator.clipboard.writeText(JSON.stringify(state.lastModalRow, null, 2));
+        showStatus('คัดลอก JSON ของแถวเรียบร้อยแล้ว', 'success');
+      });
+
+      // ---- Export ----
+      function downloadBlob(content, filename, mime) {
+        const blob = new Blob([content], { type: mime });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 100);
+      }
+
+      $('btnExportCsv').addEventListener('click', () => {
+        const t = state.tables[state.activeTable];
+        if (!t) return;
+        const cols = t.columns.filter((c) => !state.hiddenCols.has(c));
+        const rows = getFilteredRows();
+        const csvCell = (v) => {
+          if (v === undefined || v === null) return '';
+          const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+          return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        };
+        const lines = [cols.map(csvCell).join(',')];
+        for (const r of rows) {
+          lines.push(cols.map((c) => csvCell(r[c])).join(','));
+        }
+        // UTF-8 BOM so Excel opens Thai text properly
+        downloadBlob('\uFEFF' + lines.join('\r\n'), `${t.name}.csv`, 'text/csv;charset=utf-8;');
+      });
+
+      $('btnExportJson').addEventListener('click', () => {
+        const t = state.tables[state.activeTable];
+        if (!t) return;
+        const rows = getFilteredRows();
+        downloadBlob(JSON.stringify(rows, null, 2), `${t.name}.json`, 'application/json;charset=utf-8;');
+      });
+    })();
+  </script>
+</body>
+</html>
